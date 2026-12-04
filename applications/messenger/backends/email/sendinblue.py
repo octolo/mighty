@@ -48,16 +48,23 @@ class MissiveBackend(MissiveBackend):
     @staticmethod
     def event_to_dict(event):
         if isinstance(event, dict):
-            return event
-        return {
-            'event': getattr(event, 'event', None),
-            'message_id': getattr(event, 'message_id', None),
-            'email': getattr(event, 'email', None),
-            'date': getattr(event, 'date', None),
-            'reason': getattr(event, 'reason', None),
-            'tag': getattr(event, 'tag', None),
-            'subject': getattr(event, 'subject', None),
-        }
+            data = dict(event)
+            if data.get('messageId') and not data.get('message_id'):
+                data['message_id'] = data.get('messageId')
+        else:
+            data = {
+                'event': getattr(event, 'event', None),
+                'message_id': getattr(event, 'message_id', None),
+                'email': getattr(event, 'email', None),
+                'date': getattr(event, 'date', None),
+                'reason': getattr(event, 'reason', None),
+                'tag': getattr(event, 'tag', None),
+                'subject': getattr(event, 'subject', None),
+            }
+        stamp = data.get('date')
+        if hasattr(stamp, 'isoformat'):
+            data['date'] = stamp.isoformat()
+        return data
 
     def update_event(self, event, events=None):
         changed = False
@@ -76,6 +83,7 @@ class MissiveBackend(MissiveBackend):
             changed = True
         if changed:
             self.missive.save()
+        return changed
 
     def on_webhook(self, request):
         from mighty.models import Missive
@@ -85,7 +93,9 @@ class MissiveBackend(MissiveBackend):
             self.missive = Missive.objects.get(
                 partner_id=data.get('message-id')
             )
-            self.update_event(data.get('event'))
+            self.missive.use_update_by = False
+            if not self.update_event(data.get('event')):
+                self.missive.save()
         except Missive.DoesNotExist:
             pass
         return data
@@ -99,8 +109,13 @@ class MissiveBackend(MissiveBackend):
         api_response = self.api_instance.get_email_event_report(
             **data, email=self.missive.target
         )
-        event = api_response.events[0].event
-        self.update_event(event)
+        events = [
+            self.event_to_dict(event) for event in (api_response.events or [])
+        ]
+        if events:
+            self.update_event(events[0].get('event'), events=events)
+        else:
+            self.missive.save()
         return api_response
 
     @classmethod
@@ -230,9 +245,7 @@ class MissiveBackend(MissiveBackend):
                     f'(updated={updated}, errors={errors})'
                 )
 
-        report(
-            f'Brevo sync finished: {updated} updated, {errors} error(s).'
-        )
+        report(f'Brevo sync finished: {updated} updated, {errors} error(s).')
         return {'events': len(events_by_message_id), 'updated': updated}
 
     @property

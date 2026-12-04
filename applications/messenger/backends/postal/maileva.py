@@ -369,7 +369,9 @@ class MissiveBackend(MissiveBackend):
                 'name': doc_name,
             })
         }
-        response = self.session.post(api, headers=headers, files=files, data=data)
+        response = self.session.post(
+            api, headers=headers, files=files, data=data
+        )
         self.valid_response(response)
         self.add_log_array('attachments', doc_name)
 
@@ -396,7 +398,9 @@ class MissiveBackend(MissiveBackend):
             wdata = self.webhook_data
             wdata['event_type'] = event
             api = self.api_url['webhook']
-            response = self.session.post(api, headers=self.api_headers, json=wdata)
+            response = self.session.post(
+                api, headers=self.api_headers, json=wdata
+            )
             self.valid_response(response)
 
     def on_webhook(self, request):
@@ -406,7 +410,9 @@ class MissiveBackend(MissiveBackend):
         else:
             partner_id = request.POST.get('resource_id')
             missive = get_object_or_404(Missive, partner_id=partner_id)
-        missive.check_status()
+        missive.use_update_by = False
+        if missive.check_status() is None:
+            missive.save()
 
     def send_postal(self):
         # self.set_price_config()

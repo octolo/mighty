@@ -130,13 +130,13 @@ class MissiveBackend(MissiveBackend):
     )
 
     # CONFIG
-    color_printing = setting('MAILEVA_COLOR_PRINTING', False)  # noqa: FBT003
-    duplex_printing = bool(setting('MAILEVA_DUPLEX_PRINTING', True))  # noqa: FBT003
+    color_printing = setting('MAILEVA_COLOR_PRINTING', False)
+    duplex_printing = bool(setting('MAILEVA_DUPLEX_PRINTING', True))
     optional_address_sheet = bool(
         setting('MAILEVA_OPTIONAL_ADDRESS_SHEET', True)
     )
     archiving_duration = setting('MAILEVA_ARCHIVING_DURATION', 0)
-    notification_email = setting('MAILEVA_NOTIFICATION', False)  # noqa: FBT003
+    notification_email = setting('MAILEVA_NOTIFICATION', False)
 
     # SENDER
     sender_address_line_1 = setting('MAILEVA_SENDER1')
@@ -439,7 +439,9 @@ class MissiveBackend(MissiveBackend):
             wdata = self.webhook_data
             wdata['event_type'] = event
             api = self.api_url['webhook']
-            response = self.session.post(api, headers=self.api_headers, json=wdata)
+            response = self.session.post(
+                api, headers=self.api_headers, json=wdata
+            )
             self.valid_response(response)
 
     def on_webhook(self, request):
@@ -449,7 +451,9 @@ class MissiveBackend(MissiveBackend):
         else:
             partner_id = request.POST.get('resource_id')
             missive = get_object_or_404(Missive, partner_id=partner_id)
-        missive.check_status()
+        missive.use_update_by = False
+        if missive.check_status() is None:
+            missive.save()
 
     def send_postal(self):
         # self.set_price_config()
@@ -606,7 +610,9 @@ class MissiveBackend(MissiveBackend):
 
         proof_url = self.api_url['proofdownload'] % proof_url
         tmp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.pdf')
-        resp = self.session.get(proof_url, stream=True, headers=self.api_headers)
+        resp = self.session.get(
+            proof_url, stream=True, headers=self.api_headers
+        )
         resp.raise_for_status()
 
         for chunk in resp.iter_content(chunk_size=8192):

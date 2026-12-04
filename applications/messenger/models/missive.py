@@ -1,3 +1,5 @@
+from django.contrib.contenttypes.fields import GenericForeignKey
+from django.contrib.contenttypes.models import ContentType
 from django.db import models
 from django.utils.module_loading import import_string
 
@@ -24,6 +26,37 @@ class Missive(AddressNoBase):
     trace = models.TextField(blank=True, null=True, editable=False)
     price_config = models.JSONField(default=dict)
     price_info = models.JSONField(default=dict)
+    content_str = models.TextField(blank=True, default='')
+    secure_1_content_type = models.ForeignKey(
+        ContentType,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='missive_secure_1_content_type',
+    )
+    secure_1_object_id = models.PositiveIntegerField(null=True, blank=True)
+    secure_1 = GenericForeignKey('secure_1_content_type', 'secure_1_object_id')
+    secure_1_str = models.TextField(blank=True, default='')
+    secure_2_content_type = models.ForeignKey(
+        ContentType,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='missive_secure_2_content_type',
+    )
+    secure_2_object_id = models.PositiveIntegerField(null=True, blank=True)
+    secure_2 = GenericForeignKey('secure_2_content_type', 'secure_2_object_id')
+    secure_2_str = models.TextField(blank=True, default='')
+    secure_3_content_type = models.ForeignKey(
+        ContentType,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='missive_secure_3_content_type',
+    )
+    secure_3_object_id = models.PositiveIntegerField(null=True, blank=True)
+    secure_3 = GenericForeignKey('secure_3_content_type', 'secure_3_object_id')
+    secure_3_str = models.TextField(blank=True, default='')
 
     class Meta:
         abstract = True

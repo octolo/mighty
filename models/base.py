@@ -632,7 +632,11 @@ class Base(models.Model):
             self.create_by = f'{user.id}.{user.username}'
 
     def set_update_by(self, user=None):
-        if user and self.use_create_by:
+        if (
+            user
+            and getattr(user, 'is_authenticated', False)
+            and self.use_update_by
+        ):
             self.update_by = f'{user.id}.{user.username}'
 
     def property_change(self, prop):
@@ -709,6 +713,13 @@ class Base(models.Model):
         if self.can_be_changed:
             self._logger.debug(f'pre_save {type(self)} ({self.pk!s})')
             self.on_pre_save()
+            update_fields = kwargs.get('update_fields')
+            if update_fields is not None:
+                kwargs['update_fields'] = set(update_fields) | {
+                    'date_update',
+                    'update_by',
+                    'update_count',
+                }
             super().save(*args, **kwargs)
             self.on_post_save()
         else:

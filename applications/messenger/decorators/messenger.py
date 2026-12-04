@@ -43,17 +43,27 @@ def HeritToMessenger(**kwargs):
 
             @property
             def object_for_this_type(self):
-                return self.content_type.get_object_for_this_type(
-                    id=self.object_id
-                )
+                if not self.content_type_id or not self.object_id:
+                    return None
+                try:
+                    return self.content_type.get_object_for_this_type(
+                        id=self.object_id
+                    )
+                except ObjectDoesNotExist:
+                    return None
 
             @property
             def admin_url(self):
-                return self.object_for_this_type.admin_change_url
+                obj = self.object_for_this_type
+                if obj is None:
+                    return None
+                return obj.admin_change_url
 
             @property
             def admin_url_html(self):
                 obj = self.object_for_this_type
+                if obj is None:
+                    return getattr(self, 'content_str', '') or ''
                 return self.get_url_html(obj.admin_change_url, str(obj))
 
         NewClass.__name__ = obj.__name__
@@ -72,6 +82,7 @@ def AccessToMissive(**kwargs):
 
     Pass ``on_delete=models.CASCADE`` to restore cascade deletion.
     """
+
     def decorator(obj):
         if 'mighty.applications.messenger' in settings.INSTALLED_APPS:
             fk = kwargs.get('foreignkey', 'mighty.Missive')
