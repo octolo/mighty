@@ -32,6 +32,7 @@ logger = logging.getLogger(__name__)
 # produce identical top/bottom margins for the same header/footer HTML.
 # ---------------------------------------------------------------------------
 
+
 def get_wkhtmltoimage_bin() -> str | None:
     path = shutil.which('wkhtmltoimage')
     if path:
@@ -91,22 +92,31 @@ def run_wkhtmltoimage(
     html_abs = str(source_html_path.resolve())
     png_abs = str(png_path.resolve())
     base = [
-        bin_path, '--quiet', '--javascript-delay', '200',
-        '--width', str(width_px), html_abs, png_abs,
+        bin_path,
+        '--quiet',
+        '--javascript-delay',
+        '200',
+        '--width',
+        str(width_px),
+        html_abs,
+        png_abs,
     ]
     for with_local_access in (True, False):
         cmd = list(base)
         if with_local_access:
             cmd.insert(1, '--enable-local-file-access')
         try:
-            subprocess.run(cmd, check=True, capture_output=True, timeout=45, text=True)
+            subprocess.run(
+                cmd, check=True, capture_output=True, timeout=45, text=True
+            )
         except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
             logger.warning('wkhtmltoimage failed: %s', exc)
             return False
         except subprocess.CalledProcessError as exc:
             logger.debug(
                 'wkhtmltoimage exit %s (local=%s): %s',
-                exc.returncode, with_local_access,
+                exc.returncode,
+                with_local_access,
                 (exc.stderr or exc.stdout or '')[:800],
             )
             continue
@@ -141,7 +151,9 @@ def auto_margin_top_from_header(
     os.close(fd)
     png_path = Path(png_name)
     try:
-        if not run_wkhtmltoimage(bin_path, Path(header_html_path), png_path, width_px):
+        if not run_wkhtmltoimage(
+            bin_path, Path(header_html_path), png_path, width_px
+        ):
             return None
         height_px = read_png_pixel_height(png_path)
     except ValueError:
@@ -186,7 +198,9 @@ def auto_margin_bottom_from_footer(
     os.close(fd)
     png_path = Path(png_name)
     try:
-        if not run_wkhtmltoimage(bin_path, Path(footer_html_path), png_path, width_px):
+        if not run_wkhtmltoimage(
+            bin_path, Path(footer_html_path), png_path, width_px
+        ):
             return None
         height_px = read_png_pixel_height(png_path)
     except ValueError:
@@ -281,7 +295,9 @@ def inject_justify_overflow_guard(html: str) -> str:
         return html
     if '</head>' in html:
         return html.replace(
-            '</head>', f'{WKHTML_JUSTIFY_OVERFLOW_GUARD}</head>', 1,
+            '</head>',
+            f'{WKHTML_JUSTIFY_OVERFLOW_GUARD}</head>',
+            1,
         )
     return WKHTML_JUSTIFY_OVERFLOW_GUARD + html
 
@@ -623,13 +639,17 @@ def _enhance_justify_for_docx(html: str) -> str:
     )
 
 
-def _resize_data_uri_image(src: str, max_width: int, max_height: int) -> str | None:
+def _resize_data_uri_image(
+    src: str, max_width: int, max_height: int
+) -> str | None:
     """Downscale embedded signature so Word/Docs do not use the native pixel size."""
     import base64
     import io
     import re
 
-    match = re.match(r'data:image/([^;]+);base64,(.+)', src, re.IGNORECASE | re.DOTALL)
+    match = re.match(
+        r'data:image/([^;]+);base64,(.+)', src, re.IGNORECASE | re.DOTALL
+    )
     if not match:
         return None
     fmt = match.group(1).upper().replace('JPG', 'JPEG')
@@ -648,7 +668,9 @@ def _resize_data_uri_image(src: str, max_width: int, max_height: int) -> str | N
         mime = save_fmt.lower()
         return f'data:image/{mime};base64,{encoded}'
     except Exception:
-        logger.debug('Could not resize embedded image for docx export', exc_info=True)
+        logger.debug(
+            'Could not resize embedded image for docx export', exc_info=True
+        )
         return None
 
 
