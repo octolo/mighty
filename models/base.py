@@ -621,10 +621,12 @@ class Base(models.Model):
 
     @property
     def fields_changed(self):
+        # Concrete columns only: GenericForeignKey / reverse relations would
+        # fetch related rows just to detect a status or text change.
         return (
             field
-            for field in self.fields()
-            if hasattr(self, field) and self.property_change(field)
+            for field in self.concrete_fields()
+            if self.property_change(field)
         )
 
     def set_create_by(self, user=None):
@@ -639,11 +641,22 @@ class Base(models.Model):
         ):
             self.update_by = f'{user.id}.{user.username}'
 
+    def _change_value(self, instance, prop):
+        try:
+            field = self._meta.get_field(prop)
+        except FieldDoesNotExist:
+            return getattr(instance, prop)
+        if field.is_relation and field.concrete and not field.many_to_many:
+            return getattr(instance, field.attname)
+        return getattr(instance, prop)
+
     def property_change(self, prop):
         if not self._unmodified:
             return True
         try:
-            return getattr(self._unmodified, prop) != getattr(self, prop)
+            return self._change_value(
+                self._unmodified, prop
+            ) != self._change_value(self, prop)
         except ObjectDoesNotExist:
             # Reverse relation cached on the live instance (e.g. a not-yet-saved
             # one-to-one) but absent from the ``_unmodified`` snapshot: not a
